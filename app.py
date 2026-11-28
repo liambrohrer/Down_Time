@@ -26,19 +26,40 @@ st.set_page_config(
 init_db()
 
 
+
 # ==================================================
 # SIDEBAR NAVIGATION
 # ==================================================
 
-st.sidebar.markdown(
+st.markdown(
     """
-    <h2 style="margin-bottom: 0;">⏳ DownTime</h2>
-    <p style="color: grey; margin-top: 0;">Find your free time.</p>
+    <style>
+    [data-testid="stSidebarNav"] {
+        padding-top: 100px;
+    }
+
+    [data-testid="stSidebarNav"]::before {
+        content: "⏳ DownTime";
+        display: block;
+        font-size: 28px;
+        font-weight: 700;
+        padding: 0 20px 8px 20px;
+        color: var(--text-color);
+    }
+
+    [data-testid="stSidebarNav"]::after {
+        content: "Find your free time.";
+        display: block;
+        font-size: 16px;
+        padding: 0 20px 20px 20px;
+        color: gray;
+        border-bottom: 1px solid var(--secondary-background-color);
+        margin-bottom: 15px;
+    }
+    </style>
     """,
     unsafe_allow_html=True
 )
-
-st.sidebar.divider()
 
 home = st.Page(
     "pages/home.py",
