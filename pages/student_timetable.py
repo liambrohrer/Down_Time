@@ -27,9 +27,10 @@ from src.database import (
 from src.locations import BUILDINGS, BUSINESSES, DEFAULT_START, walk_minutes
 from src.student_auth import init_students, register, login
 from src.price_ramp import DAYS as ALL_DAYS, current_offer, lock_price
+from src.sample_data import clear_marketplace, load_sample_marketplace
 
 # Set to False once Liam's business side is putting real slots in the database.
-USE_DEMO_DATA = True
+USE_DEMO_DATA = False
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 LECTURE_START, LECTURE_END = 0, 24   # lectures can be added at any hour
@@ -177,6 +178,17 @@ with st.sidebar:
             demo_day = st.selectbox("Day", ALL_DAYS, index=1, key="demo_day")
             demo_hour = st.selectbox("Time", range(24), index=7, format_func=lambda h: f"{h:02d}:00", key="demo_hour")
 
+    # Presenter tools: empty start for the live demo, then fill it with sample deals
+    with st.expander("🎬 Presenter tools"):
+        if st.button("Load sample marketplace", use_container_width=True):
+            added = load_sample_marketplace()
+            st.toast(f"Added {added} sample deals")
+            st.rerun()
+        if st.button("Clear all deals and bookings", use_container_width=True):
+            clear_marketplace()
+            st.toast("Cleared. Accounts are kept.")
+            st.rerun()
+
 if st.session_state.get("demo_clock_on"):
     _today = datetime.now()
     _monday = (_today - timedelta(days=_today.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -214,7 +226,7 @@ if st.session_state.last_booking:
     st.stop()
 
 # ---------------------------------------------------------------- 2. timetable
-st.subheader("Your timetable")
+st.subheader("1. Your timetable")
 
 top_left, top_right = st.columns([3, 1])
 top_left.caption("Add your lectures, or load a sample week. (The full version syncs with your uni timetable.)")
@@ -261,7 +273,7 @@ else:
 
 # ---------------------------------------------------------------- 3 + 4. deals
 st.divider()
-st.subheader("Deals that fit your gaps")
+st.subheader("2. Deals that fit your gaps")
 
 f1, f2 = st.columns([2, 2])
 category = f1.radio("Show", ["All", "Padel", "Beauty"], horizontal=True)
