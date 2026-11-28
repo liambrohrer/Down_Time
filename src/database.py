@@ -169,6 +169,94 @@ def seed_demo_slots():
         add_slot(b, cat, svc, day, hour, normal, min_p, empty, disc, price, status="approved")
 
 
+import hashlib
+import secrets
+import hmac
+
+
+def hash_password(password, salt=None):
+    """Hash a password using PBKDF2 with a random salt."""
+
+    if salt is None:
+        salt = secrets.token_hex(16)
+
+    password_hash = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        bytes.fromhex(salt),
+        310_000
+    ).hex()
+
+    return password_hash, salt
+
+
+def register_business(business_name, email, password):
+    """Register a new business account."""
+
+    email = email.strip().lower()
+    business_name = business_name.strip()
+
+    if not business_name or not email or not password:
+        return False, "Please complete all fields."
+
+    if len(password) < 8:
+        return False, "Password must be at least 8 characters."
+
+    password_hash, salt = hash_password(password)
+
+    try:
+        with get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO business_accounts
+                (business_name, email, password_hash, salt)
+                VALUES (?, ?, ?, ?)
+                """,
+                (business_name, email, password_hash, salt)
+            )
+
+        return True, "Account created successfully."
+
+    except sqlite3.IntegrityError:
+        return False, "An account with this email already exists."
+
+
+def authenticate_business(email, password):
+    """Check business login credentials."""
+
+    email = email.strip().lower()
+
+    with get_connection() as conn:
+        account = conn.execute(
+            """
+            SELECT * FROM business_accounts
+            WHERE email = ?
+            """,
+            (email,)
+        ).fetchone()
+
+    if account is None:
+        return None
+
+    password_hash, _ = hash_password(
+        password,
+        account["salt"]
+    )
+
+    if hmac.compare_digest(
+        password_hash,
+        account["password_hash"]
+    ):
+        return {
+            "id": account["id"],
+            "business_name": account["business_name"],
+            "email": account["email"]
+        }
+
+    return None
+
+
+
 if __name__ == "__main__":
     # Quick self-test: python src/database.py
     init_db()
