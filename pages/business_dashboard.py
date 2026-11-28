@@ -221,13 +221,26 @@ if business_history is not None:
 
     st.header("3. Suggested student discounts")
 
+    max_discount = st.slider(
+        "Maximum discount you are willing to offer",
+        min_value=5,
+        max_value=80,
+        value=40,
+        step=5
+    )
+
+    st.caption(
+        f"Maximum permitted discount: {max_discount}%"
+    )
+
     st.write(
         "The pricing engine uses historical occupancy "
         "to recommend discounts for quieter periods."
     )
 
     recommendations = generate_price_recommendations(
-        business_history
+        business_history,
+        max_discount=max_discount
     )
 
     recommendations_df = pd.DataFrame(
