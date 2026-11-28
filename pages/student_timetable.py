@@ -10,6 +10,8 @@ Flow:
 5. Book and see how much you saved
 """
 
+from urllib.parse import quote
+
 import pandas as pd
 import streamlit as st
 
@@ -30,6 +32,7 @@ WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 LECTURE_START, LECTURE_END = 0, 24   # lectures can be added at any hour
 GAP_START, GAP_END = 7, 23           # free gaps are shown from 7am to 11pm
 CATEGORY_ICONS = {"padel": "🎾", "beauty": "💅"}
+GROUP_CATEGORIES = {"padel"}  # things you can split with friends
 
 SAMPLE_TIMETABLE = [
     {"day": "Mon", "start": 10, "end": 12, "building": "MCS Building"},
@@ -157,6 +160,13 @@ if st.session_state.last_booking:
         f"You paid **£{b['discounted_price']:.2f}** instead of £{b['normal_price']:.2f}, "
         f"so you saved **£{saved:.2f}**."
     )
+    players = b.get("players", 1)
+    if players > 1:
+        each = b["discounted_price"] / players
+        st.markdown(f"#### 👥 Split {players} ways: **£{each:.2f} each**")
+        invite = (f"{b['service']} at {b['business']}, {b['day']} {hour_label(b['hour'])}. "
+                  f"Booked on DownTime for £{b['discounted_price']:.2f}, so it's £{each:.2f} each. You in?")
+        st.link_button("📲 Send the invite on WhatsApp", f"https://wa.me/?text={quote(invite)}")
     if b.get("walk_note"):
         st.info(b["walk_note"])
     if st.button("Back to deals"):
@@ -265,10 +275,17 @@ for s, c in results:
             f"<span style='color:#16a34a;font-weight:600'>{s['discount_pct']}% off</span>",
             unsafe_allow_html=True,
         )
+        players = 1
+        if s["category"] in GROUP_CATEGORIES:
+            players = mid.selectbox("Players", [1, 2, 3, 4], index=3, key=f"players_{s['id']}",
+                                    format_func=lambda n: "Just me" if n == 1 else f"{n} players")
+            if players > 1:
+                mid.markdown(f"👥 **£{s['discounted_price'] / players:.2f} each**")
 
         if right.button("Book", key=f"book_{s['id']}", type="primary", use_container_width=True):
             if book_slot(s["id"], st.session_state.email):
                 booked = dict(s)
+                booked["players"] = players
                 if c["walk_there"] is not None:
                     booked["walk_note"] = (f"🚶 {c['walk_there']} min walk from {c['from_building']}. "
                                            + (f"Leave by {hour_label(s['hour'] + 1)} to make your "
