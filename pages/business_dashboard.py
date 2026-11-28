@@ -274,60 +274,99 @@ if business_history is not None:
     )
 
 
-    # ==================================================
-    # APPROVE RECOMMENDATIONS
-    # ==================================================
+    
+# ==================================================
+# APPROVE MULTIPLE RECOMMENDATIONS
+# ==================================================
 
-    st.subheader("Publish a discounted slot")
+st.divider()
 
-    recommendation_options = {}
+st.subheader("Publish discounted slots")
 
-    for i, row in enumerate(recommendations):
+st.write(
+    "Select one or more recommended time slots "
+    "to publish as student offers."
+)
 
-        label = (
-            f"{row['day']} at {row['hour']:02d}:00 | "
-            f"{row['service']} | "
-            f"£{row['discounted_price']:.2f} "
-            f"({row['discount_pct']}% off)"
+recommendation_options = {}
+
+for i, row in enumerate(recommendations):
+
+    label = (
+        f"{row['day']} at {row['hour']:02d}:00 | "
+        f"{row['service']} | "
+        f"£{row['discounted_price']:.2f} "
+        f"({row['discount_pct']}% off)"
+    )
+
+    recommendation_options[label] = i
+
+
+if recommendation_options:
+
+    # Allow selection of multiple recommendations
+    selected_labels = st.multiselect(
+        "Select time slots to publish",
+        options=list(recommendation_options.keys())
+    )
+
+    # Display selected recommendations
+    selected_recommendations = [
+        recommendations[recommendation_options[label]]
+        for label in selected_labels
+    ]
+
+    if selected_recommendations:
+
+        st.write(
+            f"**{len(selected_recommendations)} "
+            "time slots selected**"
         )
 
-        recommendation_options[label] = i
+        preview_df = pd.DataFrame(selected_recommendations)
 
-    if recommendation_options:
-
-        selected_label = st.selectbox(
-            "Select a recommended slot",
-            list(recommendation_options.keys())
+        st.dataframe(
+            preview_df[[
+                "day",
+                "hour",
+                "service",
+                "normal_price",
+                "discount_pct",
+                "discounted_price"
+            ]],
+            use_container_width=True,
+            hide_index=True
         )
 
-        selected = recommendations[
-            recommendation_options[selected_label]
-        ]
-
-        col1, col2, col3 = st.columns(3)
-
-        col1.metric(
-            "Normal price",
-            f"£{selected['normal_price']:.2f}"
-        )
-
-        col2.metric(
-            "Discount",
-            f"{selected['discount_pct']}%"
-        )
-
-        col3.metric(
-            "Student price",
-            f"£{selected['discounted_price']:.2f}"
-        )
-
+        # Publish all selected offers
         if st.button(
-            "Approve and publish offer",
+            "Approve and publish selected offers",
             type="primary",
             use_container_width=True
         ):
 
-            try:
+            existing_slots = get_business_slots(business_name)
+
+            # Prevent publishing duplicate recurring slots
+            existing_keys = {
+                (slot["day"], slot["hour"], slot["service"])
+                for slot in existing_slots
+            }
+
+            published = 0
+            skipped = 0
+
+            for selected in selected_recommendations:
+
+                slot_key = (
+                    selected["day"],
+                    selected["hour"],
+                    selected["service"]
+                )
+
+                if slot_key in existing_keys:
+                    skipped += 1
+                    continue
 
                 add_slot(
                     business=business_name,
@@ -343,16 +382,26 @@ if business_history is not None:
                     status="approved"
                 )
 
+                existing_keys.add(slot_key)
+                published += 1
+
+            if published:
                 st.success(
-                    "Your offer has been published "
-                    "and is now visible to students!"
+                    f"Successfully published {published} offers!"
                 )
 
-                st.rerun()
+            if skipped:
+                st.warning(
+                    f"{skipped} offers were skipped because "
+                    "matching time slots already exist."
+                )
 
-            except Exception as e:
+            st.rerun()
 
-                st.error(f"Could not publish offer: {e}")
+else:
+
+    st.info("No recommendations available.")
+
 
 
 # ==================================================
