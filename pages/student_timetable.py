@@ -214,7 +214,7 @@ if st.session_state.last_booking:
     st.stop()
 
 # ---------------------------------------------------------------- 2. timetable
-st.subheader("1. Your timetable")
+st.subheader("Your timetable")
 
 top_left, top_right = st.columns([3, 1])
 top_left.caption("Add your lectures, or load a sample week. (The full version syncs with your uni timetable.)")
@@ -261,7 +261,7 @@ else:
 
 # ---------------------------------------------------------------- 3 + 4. deals
 st.divider()
-st.subheader("2. Deals that fit your gaps")
+st.subheader("Deals that fit your gaps")
 
 f1, f2 = st.columns([2, 2])
 category = f1.radio("Show", ["All", "Padel", "Beauty"], horizontal=True)
