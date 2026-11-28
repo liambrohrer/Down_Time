@@ -24,6 +24,7 @@ from src.database import (
     get_bookings,
 )
 from src.locations import BUILDINGS, BUSINESSES, DEFAULT_START, walk_minutes
+from src.student_auth import init_students, register, login
 
 # Set to False once Liam's business side is putting real slots in the database.
 USE_DEMO_DATA = True
@@ -49,6 +50,7 @@ SAMPLE_TIMETABLE = [
 st.set_page_config(page_title="DownTime for students", page_icon="⏳", layout="wide")
 
 init_db()
+init_students()
 if USE_DEMO_DATA:
     seed_demo_slots()
 
@@ -131,14 +133,31 @@ st.title("⏳ DownTime")
 st.caption("Cheap slots at local businesses, matched to the gaps in your timetable. Students only.")
 
 if st.session_state.email is None:
-    st.subheader("Sign up with your uni email")
-    email = st.text_input("Uni email", placeholder="you@durham.ac.uk")
-    if st.button("Continue", type="primary"):
-        if is_student_email(email):
-            st.session_state.email = email.strip().lower()
-            st.rerun()
-        else:
-            st.error("DownTime is for students only. Please use your university email (ending in .ac.uk).")
+    log_in_tab, sign_up_tab = st.tabs(["Log in", "Create an account"])
+
+    with log_in_tab:
+        with st.form("log_in"):
+            email = st.text_input("Uni email", placeholder="you@durham.ac.uk")
+            password = st.text_input("Password", type="password")
+            if st.form_submit_button("Log in", type="primary"):
+                if login(email, password):
+                    st.session_state.email = email.strip().lower()
+                    st.rerun()
+                else:
+                    st.error("Wrong email or password. New here? Create an account in the other tab.")
+
+    with sign_up_tab:
+        with st.form("sign_up"):
+            new_email = st.text_input("Uni email", placeholder="you@durham.ac.uk", key="new_email")
+            new_password = st.text_input("Password (at least 6 characters)", type="password", key="new_password")
+            confirm = st.text_input("Confirm password", type="password", key="confirm_password")
+            if st.form_submit_button("Create account", type="primary"):
+                ok, message = register(new_email, new_password, confirm)
+                if ok:
+                    st.session_state.email = new_email.strip().lower()
+                    st.rerun()
+                else:
+                    st.error(message)
     st.stop()
 
 with st.sidebar:
