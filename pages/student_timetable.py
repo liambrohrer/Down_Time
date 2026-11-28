@@ -10,6 +10,7 @@ Flow:
 5. Book and see how much you saved
 """
 
+from datetime import datetime, timedelta
 from urllib.parse import quote
 
 import pandas as pd
@@ -25,9 +26,10 @@ from src.database import (
 )
 from src.locations import BUILDINGS, BUSINESSES, DEFAULT_START, walk_minutes
 from src.student_auth import init_students, register, login
+from src.price_ramp import DAYS as ALL_DAYS, current_offer, lock_price
 
 # Set to False once Liam's business side is putting real slots in the database.
-USE_DEMO_DATA = False
+USE_DEMO_DATA = True
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 LECTURE_START, LECTURE_END = 0, 24   # lectures can be added at any hour
@@ -168,6 +170,24 @@ with st.sidebar:
         st.session_state.lectures = []
         st.rerun()
 
+    # Demo clock: prices drop as a slot gets closer, so let us show that live
+    with st.expander("🕒 Demo clock"):
+        pretend = st.toggle("Pretend it's another time", key="demo_clock_on")
+        if pretend:
+            demo_day = st.selectbox("Day", ALL_DAYS, index=1, key="demo_day")
+            demo_hour = st.selectbox("Time", range(24), index=7, format_func=lambda h: f"{h:02d}:00", key="demo_hour")
+
+if st.session_state.get("demo_clock_on"):
+    _today = datetime.now()
+    _monday = (_today - timedelta(days=_today.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    NOW = _monday + timedelta(days=ALL_DAYS.index(st.session_state.demo_day), hours=st.session_state.demo_hour)
+else:
+    NOW = datetime.now()
+
+
+def when_label(hours_before):
+    return f"{int(hours_before // 24)} days before" if hours_before >= 48 else f"{int(hours_before)} hours before"
+
 # ---------------------------------------------------------------- 5. confirmation
 if st.session_state.last_booking:
     b = st.session_state.last_booking
@@ -289,21 +309,29 @@ for s, c in results:
                 reasons.append(f"about {c['late_back']} min late for your next lecture")
             left.markdown(f"⚠️ **Tight**: {' and '.join(reasons)}")
 
+        offer = current_offer(s, NOW)
         mid.markdown(
-            f"~~£{s['normal_price']:.2f}~~  **£{s['discounted_price']:.2f}**  \n"
-            f"<span style='color:#16a34a;font-weight:600'>{s['discount_pct']}% off</span>",
+            f"~~£{s['normal_price']:.2f}~~  **£{offer['price']:.2f}**  \n"
+            f"<span style='color:#16a34a;font-weight:600'>{offer['pct']}% off now</span>",
             unsafe_allow_html=True,
         )
+        if offer["next"]:
+            mid.caption(f"⏬ {offer['next']['pct']}% off (£{offer['next']['price']:.2f}) "
+                        f"from {when_label(offer['next']['hours_before'])}, if it's still free")
+        else:
+            mid.caption("🔥 Best price, it won't drop further")
         players = 1
         if s["category"] in GROUP_CATEGORIES:
             players = mid.selectbox("Players", [1, 2, 3, 4], index=3, key=f"players_{s['id']}",
                                     format_func=lambda n: "Just me" if n == 1 else f"{n} players")
             if players > 1:
-                mid.markdown(f"👥 **£{s['discounted_price'] / players:.2f} each**")
+                mid.markdown(f"👥 **£{offer['price'] / players:.2f} each**")
 
         if right.button("Book", key=f"book_{s['id']}", type="primary", use_container_width=True):
+            lock_price(s["id"], offer["pct"], offer["price"])
             if book_slot(s["id"], st.session_state.email):
                 booked = dict(s)
+                booked["discount_pct"], booked["discounted_price"] = offer["pct"], offer["price"]
                 booked["players"] = players
                 if c["walk_there"] is not None:
                     booked["walk_note"] = (f"🚶 {c['walk_there']} min walk from {c['from_building']}. "
