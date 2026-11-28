@@ -13,7 +13,7 @@ from src.database import (
 
 def business_login():
 
-    st.title("FreePeriod Business Portal")
+    st.title("DownTime Business Portal")
 
     st.write(
         "Log in to manage your business's discounted booking slots."
