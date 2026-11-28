@@ -1,7 +1,7 @@
 import streamlit as st
 
 st.set_page_config(
-    page_title="FreePeriod",
+    page_title="DownTime",
     page_icon="🎓",
     layout="wide"
 )
