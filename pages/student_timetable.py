@@ -27,7 +27,8 @@ from src.locations import BUILDINGS, BUSINESSES, DEFAULT_START, walk_minutes
 USE_DEMO_DATA = True
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
-DAY_START, DAY_END = 9, 18
+LECTURE_START, LECTURE_END = 0, 24   # lectures can be added at any hour
+GAP_START, GAP_END = 7, 23           # free gaps are shown from 7am to 11pm
 CATEGORY_ICONS = {"padel": "🎾", "beauty": "💅"}
 
 SAMPLE_TIMETABLE = [
@@ -54,6 +55,9 @@ for key, default in [("email", None), ("lectures", []), ("last_booking", None)]:
 
 
 def hour_label(h):
+    h = h % 24
+    if h == 0:
+        return "12am"
     if h == 12:
         return "12pm"
     return f"{h}am" if h < 12 else f"{h - 12}pm"
@@ -72,14 +76,14 @@ def is_busy(day, hour):
 def free_gaps(day):
     """Free blocks of time on a day, as (start, end) hours."""
     gaps, start = [], None
-    for h in range(DAY_START, DAY_END):
+    for h in range(GAP_START, GAP_END):
         if not is_busy(day, h):
             start = h if start is None else start
         elif start is not None:
             gaps.append((start, h))
             start = None
     if start is not None:
-        gaps.append((start, DAY_END))
+        gaps.append((start, GAP_END))
     return gaps
 
 
@@ -172,8 +176,8 @@ if top_right.button("Load sample timetable", use_container_width=True):
 with st.form("add_lecture", clear_on_submit=False):
     c1, c2, c3, c4, c5 = st.columns([1, 1, 1, 3, 1.2])
     day = c1.selectbox("Day", WEEKDAYS)
-    start = c2.selectbox("Start", range(DAY_START, DAY_END), format_func=hour_label)
-    end = c3.selectbox("End", range(DAY_START + 1, DAY_END + 1), index=1, format_func=hour_label)
+    start = c2.selectbox("Start", range(LECTURE_START, LECTURE_END), index=9, format_func=hour_label)
+    end = c3.selectbox("End", range(LECTURE_START + 1, LECTURE_END + 1), index=10, format_func=hour_label)
     building = c4.selectbox("Building", sorted(BUILDINGS))
     c5.markdown("<div style='height:1.8rem'></div>", unsafe_allow_html=True)
     if c5.form_submit_button("Add lecture", use_container_width=True):
