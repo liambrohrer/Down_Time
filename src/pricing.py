@@ -1,10 +1,11 @@
 
-
 """
 Pricing engine for FreePeriod.
 
-Calculates suggested discounts based on historical slot occupancy.
+Calculates suggested discounts based on historical slot occupancy
+and the business's preferred maximum discount.
 """
+
 
 def calculate_discount(
     pct_empty,
@@ -39,7 +40,14 @@ def calculate_discount(
         raise ValueError("Normal price must be positive.")
 
     if min_price < 0 or min_price > normal_price:
-        raise ValueError("Minimum price must be between zero and normal price.")
+        raise ValueError(
+            "Minimum price must be between zero and normal price."
+        )
+
+    if not 0 <= max_discount <= 100:
+        raise ValueError(
+            "Maximum discount must be between 0 and 100."
+        )
 
     # Calculate initial discount
     suggested_discount = max_discount * pct_empty
@@ -66,14 +74,27 @@ def calculate_discount(
     }
 
 
-def generate_price_recommendations(history):
+def generate_price_recommendations(history, max_discount=60):
     """
     Generate discount recommendations for a DataFrame
     containing historical occupancy information.
 
+    Parameters
+    ----------
+    history : DataFrame
+        Historical occupancy information.
+
+    max_discount : int
+        Maximum discount percentage selected by the business.
+
     Expected columns:
         business, category, service, day, hour,
         pct_empty, normal_price, min_price
+
+    Returns
+    -------
+    list
+        List of recommended discounted booking slots.
     """
 
     recommendations = []
@@ -83,7 +104,8 @@ def generate_price_recommendations(history):
         pricing = calculate_discount(
             pct_empty=row["pct_empty"],
             normal_price=row["normal_price"],
-            min_price=row["min_price"]
+            min_price=row["min_price"],
+            max_discount=max_discount
         )
 
         recommendations.append({
