@@ -223,7 +223,7 @@ if business_history is not None:
 
     max_discount = st.slider(
         "Maximum discount you are willing to offer",
-        min_value=5,
+        min_value=30,
         max_value=80,
         value=40,
         step=5
