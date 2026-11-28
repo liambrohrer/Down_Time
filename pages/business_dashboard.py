@@ -272,16 +272,24 @@ if business_history is not None:
         "discounted_price": "Student price"
     })
 
+    # Format table with occupancy-based colours
+    styled_df = display_df[[
+        "Day",
+        "Hour",
+        "Service",
+        "Historically empty (%)",
+        "Normal price",
+        "Discount (%)",
+        "Student price"
+    ]].style.background_gradient(
+        cmap="RdYlGn_r",
+        subset=["Historically empty (%)"],
+        vmin=0,
+        vmax=100
+    )
+    
     st.dataframe(
-        display_df[[
-            "Day",
-            "Hour",
-            "Service",
-            "Historically empty (%)",
-            "Normal price",
-            "Discount (%)",
-            "Student price"
-        ]],
+        styled_df,
         use_container_width=True,
         hide_index=True
     )
