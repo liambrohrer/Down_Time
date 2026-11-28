@@ -76,7 +76,7 @@ st.divider()
 # HISTORICAL BOOKING DATA
 # ==================================================
 
-st.header("1. Upload booking history")
+st.header("Upload booking history")
 
 st.write(
     "Upload your historical booking records to identify "
@@ -144,7 +144,7 @@ if business_history is not None:
 
     st.divider()
 
-    st.header("2. Historical occupancy")
+    st.header("Historical occupancy")
 
     # Overall statistics
     total_observations = business_history[
@@ -219,7 +219,7 @@ if business_history is not None:
 
     st.divider()
 
-    st.header("3. Suggested student discounts")
+    st.header("Suggested student discounts")
 
     max_discount = st.slider(
         "Maximum discount you are willing to offer",
@@ -422,7 +422,7 @@ if business_history is not None:
 
 st.divider()
 
-st.header("4. Manage your offers")
+st.header("Manage your offers")
 
 
 # Retrieve only this business's slots
