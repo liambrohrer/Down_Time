@@ -2,8 +2,12 @@
 """
 FreePeriod - Business Dashboard
 
-Businesses can analyse historical booking data,
-review suggested discounts and approve offers.
+Allows authenticated businesses to:
+1. Upload historical booking data.
+2. Analyse historical occupancy.
+3. Generate discount recommendations.
+4. Approve and publish offers.
+5. Manage existing offers and bookings.
 """
 
 import streamlit as st
@@ -13,9 +17,14 @@ import plotly.express as px
 from src.database import (
     init_db,
     add_slot,
-    get_all_slots,
+    get_business_slots,
     get_slots_by_status,
     approve_slot
+)
+
+from src.auth import (
+    require_business_login,
+    business_logout
 )
 
 from src.data_processing import (
@@ -26,9 +35,9 @@ from src.data_processing import (
 from src.pricing import generate_price_recommendations
 
 
-# --------------------------------------------------
+# ==================================================
 # PAGE CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 st.set_page_config(
     page_title="FreePeriod | Business Dashboard",
@@ -39,84 +48,120 @@ st.set_page_config(
 init_db()
 
 
-# --------------------------------------------------
-# HEADER
-# --------------------------------------------------
+# ==================================================
+# AUTHENTICATION
+# ==================================================
 
-st.title("🏢 Business Dashboard")
+business = require_business_login()
 
-st.write(
-    "Analyse your booking history, identify empty slots "
-    "and offer exclusive student discounts."
-)
+business_name = business["business_name"]
+
+# Header
+col1, col2 = st.columns([4, 1])
+
+with col1:
+    st.title(f"🏢 {business_name}")
+    st.caption("Business management dashboard")
+
+with col2:
+    st.write("")
+    st.write("")
+    if st.button("Log out", use_container_width=True):
+        business_logout()
 
 st.divider()
 
 
-# --------------------------------------------------
-# UPLOAD HISTORICAL DATA
-# --------------------------------------------------
+# ==================================================
+# HISTORICAL BOOKING DATA
+# ==================================================
 
 st.header("1. Upload booking history")
 
 st.write(
-    "Upload a CSV containing your historical booking records. "
-    "Each row should represent one booking opportunity."
+    "Upload your historical booking records to identify "
+    "periods of low demand and generate student discounts."
+)
+
+st.caption(
+    "Your CSV should contain: business, category, service, "
+    "day, hour, booked, normal_price and min_price."
 )
 
 uploaded_file = st.file_uploader(
     "Upload historical bookings",
-    type=["csv"]
+    type=["csv"],
+    key=f"upload_{business['id']}"
 )
 
 
+# Process uploaded data
 if uploaded_file is not None:
 
     try:
 
         history = process_booking_history(uploaded_file)
 
-        st.session_state["history"] = history
+        # Only retain records belonging to the logged-in business
+        business_history = history[
+            history["business"] == business_name
+        ].copy()
 
-        st.success("Booking history successfully processed.")
+        if business_history.empty:
+
+            st.error(
+                "No records were found for your business. "
+                "Please check the business name in your CSV."
+            )
+
+            st.session_state.pop("business_history", None)
+
+        else:
+
+            st.session_state["business_history"] = business_history
+
+            st.success(
+                f"Successfully processed booking history "
+                f"for {business_name}."
+            )
 
     except Exception as e:
 
-        st.error(f"Error processing CSV: {e}")
+        st.error(f"Could not process booking history: {e}")
 
 
-# --------------------------------------------------
-# DISPLAY HISTORICAL OCCUPANCY
-# --------------------------------------------------
+# Retrieve previously uploaded data during the session
+business_history = st.session_state.get(
+    "business_history"
+)
 
-if "history" in st.session_state:
 
-    history = st.session_state["history"]
+# ==================================================
+# HISTORICAL OCCUPANCY
+# ==================================================
+
+if business_history is not None:
+
+    st.divider()
 
     st.header("2. Historical occupancy")
 
-    businesses = sorted(history["business"].unique())
+    # Overall statistics
+    total_observations = business_history[
+        "booking_count"
+    ].sum()
 
-    selected_business = st.selectbox(
-        "Select business",
-        businesses
-    )
-
-    business_history = history[
-        history["business"] == selected_business
-    ].copy()
-
-    # Calculate overall occupancy
-    overall_occupancy = (
-        business_history["occupancy"].mean() * 100
-    )
-
-    total_observations = business_history["booking_count"].sum()
-
-    empty_percentage = (
-        business_history["pct_empty"]
+    total_booked = (
+        business_history["occupancy"]
         * business_history["booking_count"]
-    ).sum() / total_observations * 100
+    ).sum()
+
+    overall_occupancy = (
+        total_booked / total_observations * 100
+        if total_observations > 0 else 0
+    )
+
+    empty_percentage = 100 - overall_occupancy
 
     col1, col2, col3 = st.columns(3)
 
@@ -132,7 +177,7 @@ if "history" in st.session_state:
 
     col3.metric(
         "Booking observations",
-        total_observations
+        int(total_observations)
     )
 
     # Occupancy heatmap
@@ -158,33 +203,38 @@ if "history" in st.session_state:
     )
 
     fig.update_layout(
-        coloraxis_colorbar_title="Occupancy (%)",
-        height=400
+        height=400,
+        coloraxis_colorbar_title="Occupancy (%)"
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
 
 
-    # --------------------------------------------------
-    # GENERATE DISCOUNT RECOMMENDATIONS
-    # --------------------------------------------------
+    # ==================================================
+    # DISCOUNT RECOMMENDATIONS
+    # ==================================================
 
     st.divider()
 
     st.header("3. Suggested student discounts")
 
     st.write(
-        "The pricing engine identifies historically quiet "
-        "periods and recommends discounts."
+        "The pricing engine uses historical occupancy "
+        "to recommend discounts for quieter periods."
     )
 
     recommendations = generate_price_recommendations(
         business_history
     )
 
-    recommendations_df = pd.DataFrame(recommendations)
+    recommendations_df = pd.DataFrame(
+        recommendations
+    )
 
-    # Display recommendations
+    # Format table for display
     display_df = recommendations_df.copy()
 
     display_df["pct_empty"] = (
@@ -206,7 +256,7 @@ if "history" in st.session_state:
         "pct_empty": "Historically empty (%)",
         "normal_price": "Normal price",
         "discount_pct": "Discount (%)",
-        "discounted_price": "Suggested price"
+        "discounted_price": "Student price"
     })
 
     st.dataframe(
@@ -217,22 +267,18 @@ if "history" in st.session_state:
             "Historically empty (%)",
             "Normal price",
             "Discount (%)",
-            "Suggested price"
+            "Student price"
         ]],
         use_container_width=True,
         hide_index=True
     )
 
 
-    # --------------------------------------------------
-    # APPROVE RECOMMENDED SLOTS
-    # --------------------------------------------------
+    # ==================================================
+    # APPROVE RECOMMENDATIONS
+    # ==================================================
 
-    st.subheader("Approve discounted slots")
-
-    st.write(
-        "Select a recommendation to publish it to the student app."
-    )
+    st.subheader("Publish a discounted slot")
 
     recommendation_options = {}
 
@@ -250,18 +296,18 @@ if "history" in st.session_state:
     if recommendation_options:
 
         selected_label = st.selectbox(
-            "Choose a slot",
+            "Select a recommended slot",
             list(recommendation_options.keys())
         )
 
-        selected_index = recommendation_options[selected_label]
-
-        selected = recommendations[selected_index]
+        selected = recommendations[
+            recommendation_options[selected_label]
+        ]
 
         col1, col2, col3 = st.columns(3)
 
         col1.metric(
-            "Original price",
+            "Normal price",
             f"£{selected['normal_price']:.2f}"
         )
 
@@ -277,13 +323,14 @@ if "history" in st.session_state:
 
         if st.button(
             "Approve and publish offer",
-            type="primary"
+            type="primary",
+            use_container_width=True
         ):
 
             try:
 
                 add_slot(
-                    business=selected["business"],
+                    business=business_name,
                     category=selected["category"],
                     service=selected["service"],
                     day=selected["day"],
@@ -293,52 +340,123 @@ if "history" in st.session_state:
                     pct_empty=selected["pct_empty"],
                     discount_pct=selected["discount_pct"],
                     discounted_price=selected["discounted_price"],
-                    status="suggested"
+                    status="approved"
                 )
 
-                # Retrieve the newly created slot
-                new_slot = get_slots_by_status("suggested")[-1]
-
-                approve_slot(new_slot["id"])
-
                 st.success(
-                    "Your discounted slot is now available "
-                    "to students!"
+                    "Your offer has been published "
+                    "and is now visible to students!"
                 )
 
                 st.rerun()
 
             except Exception as e:
 
-                st.error(f"Could not publish slot: {e}")
+                st.error(f"Could not publish offer: {e}")
 
 
-# --------------------------------------------------
-# EXISTING SLOT MANAGEMENT
-# --------------------------------------------------
+# ==================================================
+# MANAGE OFFERS AND BOOKINGS
+# ==================================================
 
 st.divider()
 
 st.header("4. Manage your offers")
 
-all_slots = get_all_slots()
 
-if all_slots:
+# Retrieve only this business's slots
+all_slots = get_business_slots(business_name)
 
-    slots_df = pd.DataFrame(all_slots)
+# Separate by status
+pending_slots = [
+    slot for slot in all_slots
+    if slot["status"] == "suggested"
+]
 
-    # Show status separately
+active_slots = [
+    slot for slot in all_slots
+    if slot["status"] == "approved"
+]
+
+booked_slots = [
+    slot for slot in all_slots
+    if slot["status"] == "booked"
+]
+
+
+# Display counts
+col1, col2, col3 = st.columns(3)
+
+col1.metric("Pending approval", len(pending_slots))
+col2.metric("Active offers", len(active_slots))
+col3.metric("Booked slots", len(booked_slots))
+
+
+# --------------------------------------------------
+# PENDING OFFERS
+# --------------------------------------------------
+
+st.subheader("Pending approval")
+
+if pending_slots:
+
+    for slot in pending_slots:
+
+        with st.container(border=True):
+
+            col1, col2, col3 = st.columns([3, 2, 1])
+
+            with col1:
+
+                st.write(f"**{slot['service']}**")
+
+                st.caption(
+                    f"{slot['day']} at {slot['hour']:02d}:00"
+                )
+
+            with col2:
+
+                st.write(
+                    f"£{slot['discounted_price']:.2f} "
+                    f"({slot['discount_pct']}% off)"
+                )
+
+            with col3:
+
+                if st.button(
+                    "Approve",
+                    key=f"approve_{slot['id']}"
+                ):
+
+                    approve_slot(slot["id"])
+
+                    st.success("Offer approved!")
+
+                    st.rerun()
+
+else:
+
+    st.info("You have no pending offers.")
+
+
+# --------------------------------------------------
+# ACTIVE OFFERS
+# --------------------------------------------------
+
+st.subheader("Active offers")
+
+if active_slots:
+
+    active_df = pd.DataFrame(active_slots)
+
     st.dataframe(
-        slots_df[[
-            "id",
-            "business",
+        active_df[[
             "service",
             "day",
             "hour",
             "normal_price",
             "discount_pct",
-            "discounted_price",
-            "status"
+            "discounted_price"
         ]],
         use_container_width=True,
         hide_index=True
@@ -346,43 +464,31 @@ if all_slots:
 
 else:
 
-    st.info("No slots have been created yet.")
+    st.info("You have no active offers.")
 
 
 # --------------------------------------------------
-# PENDING SUGGESTIONS
+# BOOKED SLOTS
 # --------------------------------------------------
 
-suggested_slots = get_slots_by_status("suggested")
+st.subheader("Booked slots")
 
-if suggested_slots:
+if booked_slots:
 
-    st.subheader("Pending approvals")
+    booked_df = pd.DataFrame(booked_slots)
 
-    for slot in suggested_slots:
+    st.dataframe(
+        booked_df[[
+            "service",
+            "day",
+            "hour",
+            "normal_price",
+            "discounted_price"
+        ]],
+        use_container_width=True,
+        hide_index=True
+    )
 
-        with st.container(border=True):
+else:
 
-            col1, col2, col3 = st.columns([3, 2, 1])
-
-            col1.write(
-                f"**{slot['business']}**\n\n"
-                f"{slot['service']} — "
-                f"{slot['day']} at {slot['hour']:02d}:00"
-            )
-
-            col2.write(
-                f"£{slot['discounted_price']:.2f} "
-                f"({slot['discount_pct']}% off)"
-            )
-
-            if col3.button(
-                "Approve",
-                key=f"approve_{slot['id']}"
-            ):
-
-                approve_slot(slot["id"])
-
-                st.success("Slot approved.")
-
-                st.rerun()
+    st.info("No students have booked your offers yet.")
