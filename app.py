@@ -35,7 +35,7 @@ st.markdown(
     """
     <style>
     [data-testid="stSidebarNav"] {
-        padding-top: 100px;
+        padding-top: 10px;
     }
 
     [data-testid="stSidebarNav"]::before {
@@ -43,7 +43,7 @@ st.markdown(
         display: block;
         font-size: 28px;
         font-weight: 700;
-        padding: 0 20px 8px 20px;
+        padding: 10px 20px 8px 20px;
         color: var(--text-color);
     }
 
