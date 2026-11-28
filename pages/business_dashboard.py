@@ -1,6 +1,6 @@
 
 """
-FreePeriod - Business Dashboard
+DownTime - Business Dashboard
 
 Allows authenticated businesses to:
 1. Upload historical booking data.
@@ -40,7 +40,7 @@ from src.pricing import generate_price_recommendations
 # ==================================================
 
 st.set_page_config(
-    page_title="FreePeriod | Business Dashboard",
+    page_title="DownTime | Business Dashboard",
     page_icon="🏢",
     layout="wide"
 )
