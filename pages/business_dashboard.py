@@ -1,4 +1,3 @@
-
 """
 DownTime - Business Dashboard
 
@@ -33,6 +32,7 @@ from src.data_processing import (
 )
 
 from src.pricing import generate_price_recommendations
+from src.price_ramp import schedule, current_offer
 
 
 # ==================================================
@@ -294,6 +294,26 @@ if business_history is not None:
         hide_index=True
     )
 
+    # How the price drops in the days leading up to each slot
+    st.subheader("Price drops leading up to the slot")
+    st.write(
+        "The discount above is the most a student can get. Each slot starts with a smaller "
+        "discount and drops further the closer it gets without being booked, reaching the "
+        "full discount only in the last 4 hours. You never go below your minimum price."
+    )
+    if recommendations:
+        example_labels = [
+            f"{r['day']} {int(r['hour']):02d}:00, {r['service']} (up to {r['discount_pct']}% off)"
+            for r in recommendations
+        ]
+        picked = st.selectbox("See the schedule for", example_labels)
+        r = recommendations[example_labels.index(picked)]
+        st.dataframe(
+            pd.DataFrame(schedule(r["normal_price"], r["min_price"], r["discount_pct"])),
+            use_container_width=True,
+            hide_index=True,
+        )
+
 
     # ==================================================
     # APPROVE MULTIPLE RECOMMENDATIONS
@@ -508,17 +528,22 @@ st.subheader("Active offers")
 
 if active_slots:
 
-    active_df = pd.DataFrame(active_slots)
+    active_rows = []
+    for slot in active_slots:
+        offer = current_offer(slot)
+        active_rows.append({
+            "Service": slot["service"],
+            "Day": slot["day"],
+            "Time": f"{int(slot['hour']):02d}:00",
+            "Normal price": f"£{slot['normal_price']:.2f}",
+            "Discount now": f"{offer['pct']}%",
+            "Price now": f"£{offer['price']:.2f}",
+            "Max discount": f"{slot['discount_pct']}%",
+            "Starts in": f"{offer['hours_left']:.0f} hours",
+        })
 
     st.dataframe(
-        active_df[[
-            "service",
-            "day",
-            "hour",
-            "normal_price",
-            "discount_pct",
-            "discounted_price"
-        ]],
+        pd.DataFrame(active_rows),
         use_container_width=True,
         hide_index=True
     )
