@@ -30,7 +30,15 @@ init_db()
 # SIDEBAR NAVIGATION
 # ==================================================
 
-st.logo("⏳ DownTime", size="large")
+st.sidebar.markdown(
+    """
+    <h2 style="margin-bottom: 0;">⏳ DownTime</h2>
+    <p style="color: grey; margin-top: 0;">Find your free time.</p>
+    """,
+    unsafe_allow_html=True
+)
+
+st.sidebar.divider()
 
 home = st.Page(
     "pages/home.py",
