@@ -274,135 +274,126 @@ if business_history is not None:
     )
 
 
-    
-# ==================================================
-# APPROVE MULTIPLE RECOMMENDATIONS
-# ==================================================
+    # ==================================================
+    # APPROVE MULTIPLE RECOMMENDATIONS
+    # ==================================================
 
-st.divider()
+    st.divider()
 
-st.subheader("Publish discounted slots")
+    st.subheader("Publish discounted slots")
 
-st.write(
-    "Select one or more recommended time slots "
-    "to publish as student offers."
-)
-
-recommendation_options = {}
-
-for i, row in enumerate(recommendations):
-
-    label = (
-        f"{row['day']} at {row['hour']:02d}:00 | "
-        f"{row['service']} | "
-        f"£{row['discounted_price']:.2f} "
-        f"({row['discount_pct']}% off)"
+    st.write(
+        "Select one or more recommended time slots "
+        "to publish as student offers."
     )
 
-    recommendation_options[label] = i
+    recommendation_options = {}
 
+    for i, row in enumerate(recommendations):
 
-if recommendation_options:
-
-    # Allow selection of multiple recommendations
-    selected_labels = st.multiselect(
-        "Select time slots to publish",
-        options=list(recommendation_options.keys())
-    )
-
-    # Display selected recommendations
-    selected_recommendations = [
-        recommendations[recommendation_options[label]]
-        for label in selected_labels
-    ]
-
-    if selected_recommendations:
-
-        st.write(
-            f"**{len(selected_recommendations)} "
-            "time slots selected**"
+        label = (
+            f"{row['day']} at {row['hour']:02d}:00 | "
+            f"{row['service']} | "
+            f"£{row['discounted_price']:.2f} "
+            f"({row['discount_pct']}% off)"
         )
 
-        preview_df = pd.DataFrame(selected_recommendations)
+        recommendation_options[label] = i
 
-        st.dataframe(
-            preview_df[[
-                "day",
-                "hour",
-                "service",
-                "normal_price",
-                "discount_pct",
-                "discounted_price"
-            ]],
-            use_container_width=True,
-            hide_index=True
+    if recommendation_options:
+
+        selected_labels = st.multiselect(
+            "Select time slots to publish",
+            options=list(recommendation_options.keys())
         )
 
-        # Publish all selected offers
-        if st.button(
-            "Approve and publish selected offers",
-            type="primary",
-            use_container_width=True
-        ):
+        selected_recommendations = [
+            recommendations[recommendation_options[label]]
+            for label in selected_labels
+        ]
 
-            existing_slots = get_business_slots(business_name)
+        if selected_recommendations:
 
-            # Prevent publishing duplicate recurring slots
-            existing_keys = {
-                (slot["day"], slot["hour"], slot["service"])
-                for slot in existing_slots
-            }
+            st.write(
+                f"**{len(selected_recommendations)} "
+                "time slots selected**"
+            )
 
-            published = 0
-            skipped = 0
+            preview_df = pd.DataFrame(selected_recommendations)
 
-            for selected in selected_recommendations:
+            st.dataframe(
+                preview_df[[
+                    "day",
+                    "hour",
+                    "service",
+                    "normal_price",
+                    "discount_pct",
+                    "discounted_price"
+                ]],
+                use_container_width=True,
+                hide_index=True
+            )
 
-                slot_key = (
-                    selected["day"],
-                    selected["hour"],
-                    selected["service"]
-                )
+            if st.button(
+                "Approve and publish selected offers",
+                type="primary",
+                use_container_width=True
+            ):
 
-                if slot_key in existing_keys:
-                    skipped += 1
-                    continue
+                existing_slots = get_business_slots(business_name)
 
-                add_slot(
-                    business=business_name,
-                    category=selected["category"],
-                    service=selected["service"],
-                    day=selected["day"],
-                    hour=selected["hour"],
-                    normal_price=selected["normal_price"],
-                    min_price=selected["min_price"],
-                    pct_empty=selected["pct_empty"],
-                    discount_pct=selected["discount_pct"],
-                    discounted_price=selected["discounted_price"],
-                    status="approved"
-                )
+                existing_keys = {
+                    (slot["day"], slot["hour"], slot["service"])
+                    for slot in existing_slots
+                }
 
-                existing_keys.add(slot_key)
-                published += 1
+                published = 0
+                skipped = 0
 
-            if published:
-                st.success(
-                    f"Successfully published {published} offers!"
-                )
+                for selected in selected_recommendations:
 
-            if skipped:
-                st.warning(
-                    f"{skipped} offers were skipped because "
-                    "matching time slots already exist."
-                )
+                    slot_key = (
+                        selected["day"],
+                        selected["hour"],
+                        selected["service"]
+                    )
 
-            st.rerun()
+                    if slot_key in existing_keys:
+                        skipped += 1
+                        continue
 
-else:
+                    add_slot(
+                        business=business_name,
+                        category=selected["category"],
+                        service=selected["service"],
+                        day=selected["day"],
+                        hour=selected["hour"],
+                        normal_price=selected["normal_price"],
+                        min_price=selected["min_price"],
+                        pct_empty=selected["pct_empty"],
+                        discount_pct=selected["discount_pct"],
+                        discounted_price=selected["discounted_price"],
+                        status="approved"
+                    )
 
-    st.info("No recommendations available.")
+                    existing_keys.add(slot_key)
+                    published += 1
 
+                if published:
+                    st.success(
+                        f"Successfully published {published} offers!"
+                    )
 
+                if skipped:
+                    st.warning(
+                        f"{skipped} offers were skipped because "
+                        "matching time slots already exist."
+                    )
+
+                st.rerun()
+
+    else:
+        st.info("No recommendations available.")
 
 # ==================================================
 # MANAGE OFFERS AND BOOKINGS
