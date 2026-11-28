@@ -255,7 +255,28 @@ def authenticate_business(email, password):
 
     return None
 
+def get_business_slots(business_name):
+    """Retrieve all slots belonging to a particular business."""
 
+    return _rows(
+        """
+        SELECT *
+        FROM slots
+        WHERE business = ?
+        ORDER BY
+            CASE day
+                WHEN 'Mon' THEN 1
+                WHEN 'Tue' THEN 2
+                WHEN 'Wed' THEN 3
+                WHEN 'Thu' THEN 4
+                WHEN 'Fri' THEN 5
+                WHEN 'Sat' THEN 6
+                WHEN 'Sun' THEN 7
+            END,
+            hour
+        """,
+        (business_name,)
+    )
 
 if __name__ == "__main__":
     # Quick self-test: python src/database.py
