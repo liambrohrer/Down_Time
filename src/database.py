@@ -49,6 +49,14 @@ def init_db():
                 student_email TEXT    NOT NULL,
                 booked_at     TEXT    NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS business_accounts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                business_name TEXT NOT NULL,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                salt TEXT NOT NULL
+            );
             """
         )
 
