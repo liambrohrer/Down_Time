@@ -27,7 +27,7 @@ from src.locations import BUILDINGS, BUSINESSES, DEFAULT_START, walk_minutes
 from src.student_auth import init_students, register, login
 
 # Set to False once Liam's business side is putting real slots in the database.
-USE_DEMO_DATA = True
+USE_DEMO_DATA = False
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 LECTURE_START, LECTURE_END = 0, 24   # lectures can be added at any hour
