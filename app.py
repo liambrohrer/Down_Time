@@ -47,15 +47,6 @@ st.markdown(
         color: var(--text-color);
     }
 
-    [data-testid="stSidebarNav"]::after {
-        content: "Find your free time.";
-        display: block;
-        font-size: 16px;
-        padding: 0 20px 20px 20px;
-        color: gray;
-        border-bottom: 1px solid var(--secondary-background-color);
-        margin-bottom: 15px;
-    }
     </style>
     """,
     unsafe_allow_html=True
